@@ -20,6 +20,12 @@
     return `${base}${path}`;
   }
 
+  function ui(text) {
+    const locale = (document.documentElement.lang || 'en').toLowerCase().split('-')[0];
+    const dictionary = (window.PINVIDDL_TRANSLATIONS || {})[locale] || {};
+    return dictionary[text] || text;
+  }
+
   const PINTEREST_HOST_REGEX =
     /^(?:(?:www|m|[a-z]{2})\.)?pinterest\.(?:com|co\.uk|ca|com\.au|de|fr|es|it|jp|kr|pt|at|ch|cl|com\.mx|dk|ie|nl|nz|ph|ru|se|be|co\.kr|com\.br|com\.co|com\.ec|com\.pe|com\.py|com\.uy|com\.vn|co\.nz|co\.za|fi|hu|id|in|info|mx|no|pl|ro|th|tw)$/i;
 
@@ -29,7 +35,7 @@
   function validateClientPinterestUrl(rawValue) {
     let trimmed = String(rawValue || '').trim();
     if (!trimmed) {
-      return { valid: false, message: 'Please paste a Pinterest Pin URL first.' };
+      return { valid: false, message: ui('Please paste a Pinterest Pin URL first.') };
     }
 
     const embedded = trimmed.match(/https?:\/\/[^\s"'<>]+/i);
@@ -45,12 +51,12 @@
     } catch {
       return {
         valid: false,
-        message: 'Enter a valid Pinterest link such as https://www.pinterest.com/pin/... or https://pin.it/...',
+        message: ui('Enter a valid Pinterest link such as https://www.pinterest.com/pin/... or https://pin.it/...'),
       };
     }
 
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return { valid: false, message: 'Only standard HTTP or HTTPS Pinterest links are supported.' };
+      return { valid: false, message: ui('Only standard HTTP or HTTPS Pinterest links are supported.') };
     }
 
     const host = parsed.hostname.toLowerCase();
@@ -59,7 +65,7 @@
       if (!/^\/[A-Za-z0-9_-]{3,24}$/.test(cleanPath)) {
         return {
           valid: false,
-          message: 'This pin.it short link looks incomplete. Copy the full link from Pinterest.',
+          message: ui('This pin.it short link looks incomplete. Copy the full link from Pinterest.'),
         };
       }
       return { valid: true, url: `https://pin.it${cleanPath}` };
@@ -68,7 +74,7 @@
     if (!PINTEREST_HOST_REGEX.test(host)) {
       return {
         valid: false,
-        message: 'Only Pinterest URLs (pinterest.com/pin/... or pin.it/...) are supported.',
+        message: ui('Only Pinterest URLs (pinterest.com/pin/... or pin.it/...) are supported.'),
       };
     }
 
@@ -79,7 +85,7 @@
     if (!hasPin) {
       return {
         valid: false,
-        message: 'Please paste a direct Pin URL (e.g. pinterest.com/pin/123456789/). Boards and profiles are not supported.',
+        message: ui('Please paste a direct Pin URL (e.g. pinterest.com/pin/123456789/). Boards and profiles are not supported.'),
       };
     }
 
@@ -134,7 +140,7 @@
   async function triggerRealDownload(item, filenameBase, feedbackEl, buttonEl) {
     if (!isSafeHttpsUrl(item.url)) {
       if (feedbackEl) {
-        feedbackEl.textContent = 'Invalid media link.';
+        feedbackEl.textContent = ui('Invalid media link.');
         feedbackEl.classList.add('is-error');
       }
       return;
@@ -143,11 +149,11 @@
     const downloadHref = buildDownloadEndpointUrl(item.url, filenameBase, item.format);
     const originalLabel = buttonEl.textContent;
     buttonEl.disabled = true;
-    buttonEl.textContent = 'Preparing...';
+    buttonEl.textContent = ui('Preparing...');
 
     if (feedbackEl) {
       feedbackEl.classList.remove('is-error');
-      feedbackEl.textContent = 'Verifying media stream...';
+      feedbackEl.textContent = ui('Verifying media stream...');
     }
 
     try {
@@ -159,10 +165,10 @@
       });
 
       if (!probe.ok && probe.status !== 206) {
-        let errorMsg = 'Download could not be started for this file.';
+        let errorMsg = ui('Download could not be started for this file.');
         try {
           const errJson = await probe.json();
-          if (errJson && errJson.error) errorMsg = errJson.error;
+          if (errJson && errJson.error) errorMsg = ui(errJson.error);
         } catch {
           // ignore non-json error
         }
@@ -188,15 +194,17 @@
 
       if (feedbackEl) {
         feedbackEl.classList.remove('is-error');
-        feedbackEl.textContent = 'Download initiated by your browser. Check your browser downloads list.';
+        feedbackEl.textContent = ui('Download initiated by your browser. Check your browser downloads list.');
       }
     } catch (err) {
       if (feedbackEl) {
         feedbackEl.classList.add('is-error');
+        const sourceMessage = err && err.message ? err.message : '';
+        const localizedMessage = sourceMessage ? ui(sourceMessage) : '';
         feedbackEl.textContent =
-          err && err.message
-            ? `${err.message} You can also try "Open Source" to save directly.`
-            : 'Unable to start download. Try "Open Source" to save directly.';
+          localizedMessage && localizedMessage !== sourceMessage
+            ? `${localizedMessage} ${ui('You can also open the original file directly.')}`
+            : ui('Unable to start download. Open the original file directly instead.');
       }
     } finally {
       buttonEl.disabled = false;
@@ -287,7 +295,7 @@
       spinner.setAttribute('aria-hidden', 'true');
 
       const text = document.createElement('span');
-      text.textContent = message || 'Resolving Pinterest link...';
+      text.textContent = message || ui('Resolving Pinterest link...');
 
       panel.appendChild(spinner);
       panel.appendChild(text);
@@ -334,11 +342,11 @@
       const copy = document.createElement('div');
       const heading = document.createElement('h2');
       heading.className = 'error-title';
-      heading.textContent = title || 'Unable to extract media';
+      heading.textContent = title || ui('Unable to extract media');
 
       const desc = document.createElement('p');
       desc.className = 'error-message';
-      desc.textContent = message || 'Please verify that the Pinterest Pin is public and try again.';
+      desc.textContent = message || ui('Please verify that the Pinterest Pin is public and try again.');
 
       copy.appendChild(heading);
       copy.appendChild(desc);
@@ -367,7 +375,7 @@
           const fallback = document.createElement('div');
           fallback.className = 'preview-fallback';
           fallback.textContent =
-            'Inline video preview unavailable in this browser. Use the Download button to save the MP4 file.';
+            ui('Inline video preview unavailable in this browser. Use the Download button to save the MP4 file.');
           stage.appendChild(fallback);
         });
         stage.appendChild(video);
@@ -386,7 +394,7 @@
           const fallback = document.createElement('div');
           fallback.className = 'preview-fallback';
           fallback.textContent =
-            'Preview image could not be rendered directly. Use the Download button to save the original file.';
+            ui('Preview image could not be rendered directly. Use the Download button to save the original file.');
           stage.appendChild(fallback);
         });
         stage.appendChild(img);
@@ -395,7 +403,7 @@
 
       const empty = document.createElement('div');
       empty.className = 'preview-fallback';
-      empty.textContent = 'Preview unavailable';
+      empty.textContent = ui('Preview unavailable');
       stage.appendChild(empty);
       return stage;
     }
@@ -405,14 +413,14 @@
 
       const mediaItems = Array.isArray(data.media) ? data.media : [];
       if (mediaItems.length === 0) {
-        renderError('No downloadable media found', 'This Pin did not return any publicly downloadable media files.');
+        renderError(ui('No downloadable media found'), ui('This Pin did not return any publicly downloadable media files.'));
         return;
       }
 
       const primaryItem = mediaItems[0];
       const card = document.createElement('article');
       card.className = 'result-card';
-      card.setAttribute('aria-label', 'Downloadable Pinterest media');
+      card.setAttribute('aria-label', ui('Downloadable Pinterest media'));
 
       const mainGrid = document.createElement('div');
       mainGrid.className = 'result-main-grid';
@@ -431,7 +439,7 @@
 
       const typeSpan = document.createElement('span');
       typeSpan.className = 'result-meta-type';
-      typeSpan.textContent = formatTypeLabel(data.type || primaryItem.type);
+      typeSpan.textContent = ui(formatTypeLabel(data.type || primaryItem.type));
       metaLine.appendChild(typeSpan);
 
       const metaParts = [];
@@ -444,7 +452,7 @@
         metaParts.push(`${primaryItem.durationSec}s`);
       }
       if (mediaItems.length > 1) {
-        metaParts.push(`${mediaItems.length} files available`);
+        metaParts.push(`${mediaItems.length} ${ui('files available')}`);
       }
 
       metaParts.forEach(function (part) {
@@ -462,13 +470,13 @@
 
       const titleEl = document.createElement('h2');
       titleEl.className = 'result-title';
-      titleEl.textContent = data.title || 'Pinterest Media';
+      titleEl.textContent = data.title || ui('Pinterest Media');
       details.appendChild(titleEl);
 
       if (data.author) {
         const authorEl = document.createElement('p');
         authorEl.className = 'result-author';
-        authorEl.textContent = `Shared by ${data.author}`;
+        authorEl.textContent = `${ui('Shared by')} ${data.author}`;
         details.appendChild(authorEl);
       }
 
@@ -499,8 +507,8 @@
         const itemTypeLabel = formatTypeLabel(item.type);
         label.textContent =
           item.type === 'image' && data.type === 'video'
-            ? 'Cover Image'
-            : `${itemTypeLabel} — ${item.quality || 'Original'}`;
+          ? ui('Cover Image')
+            : `${ui(itemTypeLabel)} — ${item.quality || ui('Original')}`;
 
         const specs = document.createElement('span');
         specs.className = 'download-row-specs';
@@ -519,7 +527,7 @@
         const dlBtn = document.createElement('button');
         dlBtn.type = 'button';
         dlBtn.className = idx === 0 ? 'btn-download' : 'btn-download btn-download--secondary';
-        dlBtn.textContent = `Download ${(item.format || 'File').toUpperCase()}`;
+        dlBtn.textContent = `${ui('Download')} ${(item.format || ui('File')).toUpperCase()}`;
         dlBtn.addEventListener('click', function () {
           triggerRealDownload(item, filenameBase, feedbackEl, dlBtn);
         });
@@ -532,7 +540,7 @@
           openLink.href = item.url;
           openLink.target = '_blank';
           openLink.rel = 'noopener noreferrer nofollow';
-          openLink.textContent = 'Open Source';
+          openLink.textContent = ui('View original');
           actions.appendChild(openLink);
         }
 
@@ -561,7 +569,7 @@
 
         const heading = document.createElement('h3');
         heading.className = 'multi-media-heading';
-        heading.textContent = `All Available Media Files (${galleryItems.length})`;
+        heading.textContent = `${ui('All Available Media Files')} (${galleryItems.length})`;
         multiSection.appendChild(heading);
 
         const grid = document.createElement('div');
@@ -597,14 +605,14 @@
 
           const meta = document.createElement('div');
           meta.className = 'multi-media-meta';
-          const parts = [formatTypeLabel(item.type), String(item.format || '').toUpperCase()];
+          const parts = [ui(formatTypeLabel(item.type)), String(item.format || '').toUpperCase()];
           if (item.width && item.height) parts.push(`${item.width}×${item.height}`);
           meta.textContent = parts.filter(Boolean).join(' · ');
 
           const itemBtn = document.createElement('button');
           itemBtn.type = 'button';
           itemBtn.className = 'btn-download';
-          itemBtn.textContent = `Download Item ${idx + 1}`;
+          itemBtn.textContent = `${ui('Download Item')} ${idx + 1}`;
           const fname = buildFilenameBase(data.title, data.pinId, idx, galleryItems.length);
           itemBtn.addEventListener('click', function () {
             triggerRealDownload(item, fname, feedbackEl, itemBtn);
@@ -671,7 +679,7 @@
         syncClearButton();
         clearResults();
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Download';
+        submitBtn.textContent = ui('Download');
         input.focus();
       });
     }
@@ -682,7 +690,7 @@
 
       const validation = validateClientPinterestUrl(input.value);
       if (!validation.valid) {
-        renderError('Invalid Pinterest URL', validation.message);
+        renderError(ui('Invalid Pinterest URL'), validation.message);
         input.focus();
         return;
       }
@@ -696,8 +704,8 @@
       }, 15000);
 
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Resolving...';
-      renderLoading('Fetching public Pin metadata from Pinterest...');
+      submitBtn.textContent = ui('Resolving...');
+      renderLoading(ui('Fetching public Pin metadata from Pinterest...'));
 
       try {
         const response = await fetch(getApiUrl(CONFIG.resolvePath), {
@@ -718,12 +726,14 @@
         }
 
         if (!response.ok || !payload || !payload.success) {
-          const msg =
-            (payload && payload.error) ||
-            (response.status === 429
+          const msg = payload && payload.code === 'RATE_LIMITED'
+            ? ui('Too many requests in a short time. Please wait a minute and try again.')
+            : payload && payload.error
+            ? ui(payload.error)
+            : ui(response.status === 429
               ? 'Too many requests in a short time. Please wait a minute and try again.'
               : 'This Pinterest Pin could not be resolved. Please make sure the Pin is public.');
-          renderError('Could not resolve Pin', msg);
+          renderError(ui('Could not resolve Pin'), msg);
           return;
         }
 
@@ -731,20 +741,20 @@
       } catch (err) {
         if (err && err.name === 'AbortError') {
           renderError(
-            'Request timed out',
-            'Pinterest took too long to respond. Please check the URL and try again.'
+            ui('Request timed out'),
+            ui('Pinterest took too long to respond. Please check the URL and try again.')
           );
         } else {
           renderError(
-            'Network error',
-            'Unable to reach the Pinviddl API right now. Please check your connection and try again.'
+            ui('Network error'),
+            ui('Unable to reach the Pinviddl API right now. Please check your connection and try again.')
           );
         }
       } finally {
         window.clearTimeout(timeoutId);
         activeController = null;
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Download';
+        submitBtn.textContent = ui('Download');
       }
     });
   }
@@ -768,26 +778,26 @@
       if (name.length < 2) {
         statusBox.hidden = false;
         statusBox.className = 'form-status is-error';
-        statusBox.textContent = 'Please enter your name (at least 2 characters).';
+        statusBox.textContent = ui('Please enter your name (at least 2 characters).');
         return;
       }
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         statusBox.hidden = false;
         statusBox.className = 'form-status is-error';
-        statusBox.textContent = 'Please enter a valid email address.';
+        statusBox.textContent = ui('Please enter a valid email address.');
         return;
       }
 
       if (message.length < 15) {
         statusBox.hidden = false;
         statusBox.className = 'form-status is-error';
-        statusBox.textContent = 'Please provide a clear message (at least 15 characters).';
+        statusBox.textContent = ui('Please provide a clear message (at least 15 characters).');
         return;
       }
 
       const subject = encodeURIComponent(`[Pinviddl] ${topic} — from ${name}`);
-      const body = encodeURIComponent(`Name: ${name}\nReply Email: ${email}\nTopic: ${topic}\n\n${message}`);
+      const body = encodeURIComponent(`${ui('Name:')} ${name}\n${ui('Reply Email:')} ${email}\n${ui('Topic:')} ${topic}\n\n${message}`);
       const mailtoHref = `mailto:support@pinviddl.com?subject=${subject}&body=${body}`;
 
       statusBox.hidden = false;
@@ -795,11 +805,11 @@
       statusBox.replaceChildren();
 
       const textNode = document.createTextNode(
-        'Your inquiry is formatted and ready. Pinviddl does not store form submissions on a database — click below to send it directly via your email client: '
+        ui('Your inquiry is formatted and ready. Pinviddl does not store form submissions on a database — click below to send it directly via your email client: ')
       );
       const link = document.createElement('a');
       link.href = mailtoHref;
-      link.textContent = 'Open Email Draft to support@pinviddl.com';
+      link.textContent = ui('Open Email Draft to support@pinviddl.com');
       link.style.color = '#e60023';
       link.style.fontWeight = '600';
       link.style.textDecoration = 'underline';

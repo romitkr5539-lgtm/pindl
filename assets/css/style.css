@@ -1260,6 +1260,25 @@ button {
   color: var(--text-muted);
 }
 
+.language-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 0 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.language-switcher a {
+  color: var(--text-secondary);
+}
+
+.language-switcher a[aria-current="page"] {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
 .footer-col-title {
   margin: 0 0 14px;
   font-family: var(--font-display);
